@@ -1,0 +1,19 @@
+# Exact pins for the CI gate (issue #18).
+#
+# pyproject.toml keeps minimum floors so users get compatible newer versions;
+# this file pins what CI installs so a breaking upstream MLX/transformers
+# release can't flip the gate with no diff in this repo to point at.
+#
+# Validated on Linux CPU (2026-12-14). Bump deliberately and re-run the full
+# test suite before merging.
+mlx==0.32.5
+mlx-lm==0.32.2
+huggingface-hub==2.7.0
+transformers==5.27.1
+safetensors==0.8.0
+numpy==2.5.5
+pytest==9.2.0
+# Linux CPU backend: the `mlx` wheel is bindings only — libmlx.so ships in
+# `mlx-cpu`. The marker keeps macOS (Metal) installs byte-identical.
+mlx-cpu==0.32.5; sys_platform == "linux"
+-e .

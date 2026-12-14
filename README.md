@@ -8,8 +8,9 @@ This repo heavily borrows from [`mlx_lm`](https://github.com/ml-explore/mlx-exam
 
 ## Quick start
 
-> **Apple Silicon only.** MLX ships arm64 wheels exclusively, so this runs on
-> macOS with an Apple chip — not on Linux, Intel Macs, or Windows.
+> **Apple Silicon (Metal) is the primary target.** Real inference is intended
+> for macOS with an Apple chip (not Intel Macs or Windows); Linux is supported
+> as a test platform via MLX's CPU backend (`mlx-cpu`).
 >
 > `mlx-parallm` is **not published to PyPI**, so install from the repository:
 
@@ -125,6 +126,8 @@ cd mlx_parallm
 pip install -e ".[dev]"
 pytest tests/
 ```
+
+Linux is a supported test platform via the MLX CPU backend (`pip install -r requirements-ci.txt`, then `python -m pytest`). CI runs both macOS (Metal) and Linux CPU test jobs; Metal remains the primary target for inference.
 
 ## License
 

@@ -1,2 +1,3 @@
-mlx
-mlx_lm
+# pyproject.toml is the single source of truth for dependencies.
+# This shim installs the package in editable mode with its dev extras.
+-e .[dev]
