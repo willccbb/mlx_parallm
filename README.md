@@ -20,6 +20,12 @@ cd mlx_parallm
 pip install -e .            # runtime only — add ".[dev]" for the dev extras
 ```
 
+The runtime dependency floors in `pyproject.toml` (`mlx>=0.32`, `mlx-lm>=0.32`,
+`huggingface-hub>=2.7`, `transformers>=5.27`) track the versions validated by
+CI. The supported/validated floor is the pinned set in
+[requirements-ci.txt](requirements-ci.txt); use
+`pip install -r requirements-ci.txt` to reproduce the exact tested stack.
+
 ```python
 from mlx_parallm import load, batch_generate
 

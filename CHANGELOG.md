@@ -3,6 +3,10 @@ CHANGELOG
 
 [Unreleased]
 ------------
+- Raised `pyproject.toml` runtime dependency floors (`mlx>=0.32`, `mlx-lm>=0.32`, `huggingface-hub>=2.7`, `transformers>=5.27`) to align with the CI-validated pins in `requirements-ci.txt` (#22)
+- Removed stale scratch `demo.ipynb` notebook (#19)
+- Added `requirements-ci.txt` with validated Linux CPU pins and a `test-linux` CI job on `ubuntu-latest` (#18)
+- Replaced `requirements.txt` with a thin shim (`-e .[dev]`) delegating to `pyproject.toml` (#17)
 - Added CI lint gate (`ruff==0.17.6` and `black==26.10.1`) on `ubuntu-latest` with pinned ruff rules (`E4, E7, E9, F, B`) (#14)
 - Resolved all existing ruff findings (mutable defaults, one-liners, unused imports, ambiguous loop variable, exception chaining, narrow test exception) and formatted the codebase with `black`
 - Added behavioral tests covering every module under `mlx_parallm/models/` (`gemma`, `llama`, `mixtral`, `phi3`, `su_rope`, `switch_layers`, and `base`) (#13)
