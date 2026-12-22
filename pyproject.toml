@@ -8,10 +8,10 @@ version = "0.2.0"
 description = "Batched KV caching for fast parallel inference on Apple Silicon devices, via MLX"
 requires-python = ">=3.9"
 dependencies = [
-    "mlx>=0.18",
-    "mlx-lm>=0.18",
-    "huggingface-hub>=0.20",
-    "transformers>=4.40",
+    "mlx>=0.32",
+    "mlx-lm>=0.32",
+    "huggingface-hub>=2.7",
+    "transformers>=5.27",
 ]
 
 [project.optional-dependencies]

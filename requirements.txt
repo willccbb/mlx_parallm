@@ -1,3 +1,4 @@
 # pyproject.toml is the single source of truth for dependencies.
 # This shim installs the package in editable mode with its dev extras.
+# For the exact CI-validated version pins, see requirements-ci.txt.
 -e .[dev]
