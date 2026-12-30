@@ -135,6 +135,8 @@ pytest tests/
 
 Linux is a supported test platform via the MLX CPU backend (`pip install -r requirements-ci.txt`, then `python -m pytest`). CI runs macOS (Metal) and Linux CPU test jobs — including an exact-floor dependency test job and an sdist/wheel build-and-install gate; Metal remains the primary target for inference.
 
+The `test-floors` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) installs exact `==` pins for the minimum runtime versions declared in `pyproject.toml` rather than open `>=` ranges, because those floors are the oldest dependency versions validated by CI. Under `>=` ranges, `pip` resolves to newer releases and drift in transitive resolution can silently mask regressions that only fail at the declared minimum. Exact pins keep the `test-floors` gate deterministic so any floor bump is caught and explicitly re-verified by CI alongside the `test` (macOS Metal), `test-linux` (`requirements-ci.txt`), and `dist-gate` jobs.
+
 ## License
 
 MIT
