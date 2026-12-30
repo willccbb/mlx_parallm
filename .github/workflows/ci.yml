@@ -82,16 +82,32 @@ jobs:
           python-version: "3.12"
 
       - name: Install exact floor dependencies
+        # Guard against transient PyPI/wheel-download failures with a bounded
+        # retry budget and per-step timeout (issue #27).
+        timeout-minutes: 10
         run: |
-          python -m pip install --upgrade pip
-          pip install \
-            mlx==0.32.0 \
-            mlx-cpu==0.32.0 \
-            mlx-lm==0.32.0 \
-            huggingface-hub==2.7.0 \
-            transformers==5.27.0 \
-            pytest \
-            -e .
+          ok=0
+          for i in 1 2 3; do
+            if python -m pip install --upgrade pip && pip install \
+              mlx==0.32.0 \
+              mlx-cpu==0.32.0 \
+              mlx-lm==0.32.0 \
+              huggingface-hub==2.7.0 \
+              transformers==5.27.0 \
+              pytest \
+              -e .; then
+              ok=1
+              break
+            fi
+            echo "Install attempt $i/3 failed" >&2
+            if [ "$i" -lt 3 ]; then
+              sleep 10
+            fi
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "ERROR: Install exact floor dependencies failed after 3 attempts" >&2
+            exit 1
+          fi
 
       - name: Verify installed floor versions
         run: |
