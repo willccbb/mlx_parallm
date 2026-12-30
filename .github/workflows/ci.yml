@@ -158,6 +158,84 @@ jobs:
           MLX_VERSION="$("$RUNNER_TEMP/dist-venv/bin/python" -c "import importlib.metadata as md; print(md.version('mlx'))")"
           "$RUNNER_TEMP/dist-venv/bin/pip" install "mlx-cpu==${MLX_VERSION}"
 
+      - name: Assert no editable-install leakage
+        # Verify the clean venv has no editable-install hooks or source-tree
+        # leakage via .pth files, sys.path, or package resolution (issue #28).
+        run: |
+          cd "$RUNNER_TEMP/dist-venv"
+          "$RUNNER_TEMP/dist-venv/bin/python" - <<'PY'
+          import importlib.metadata as md
+          import json
+          import os
+          import site
+          import sys
+          from pathlib import Path
+
+          ws_raw = os.environ["GITHUB_WORKSPACE"]
+          ws = Path(ws_raw).resolve()
+          ws_ancestors = {ws, *ws.parents}
+          venv_path = Path(os.environ["RUNNER_TEMP"], "dist-venv").resolve()
+
+          # 1. Walk venv site-packages and reject editable/workspace .pth files.
+          site_dirs = [Path(p).resolve() for p in site.getsitepackages() if Path(p).exists()]
+          assert site_dirs, "Expected at least one site-packages directory in venv"
+          for sp in site_dirs:
+              assert venv_path in sp.parents or sp == venv_path, f"site-packages outside venv: {sp}"
+              for root, _, files in os.walk(sp):
+                  for fname in files:
+                      fpath = Path(root, fname)
+                      assert "__editable__" not in fname, f"Found editable-install artifact in venv: {fpath}"
+                      if fpath.suffix == ".pth":
+                          assert "mlx_parallm" not in fname.lower(), f"Found package .pth file in venv: {fpath}"
+                          text = fpath.read_text(encoding="utf-8", errors="replace")
+                          assert ws_raw not in text and str(ws) not in text, (
+                              f".pth file {fpath} references workspace path {ws}"
+                          )
+                          assert "mlx_parallm" not in text.lower(), (
+                              f".pth file {fpath} references mlx_parallm"
+                          )
+                          for raw_line in text.splitlines():
+                              line = raw_line.strip()
+                              if not line or line.startswith("#") or line.startswith(("import ", "import\t")):
+                                  continue
+                              candidate = (fpath.parent / line).resolve()
+                              assert candidate not in ws_ancestors and ws not in candidate.parents, (
+                                  f".pth file {fpath} points to workspace or parent: {line!r} -> {candidate}"
+                              )
+
+          # 2. Assert dist metadata does not mark an editable install.
+          direct_url = md.distribution("mlx-parallm").read_text("direct_url.json")
+          if direct_url:
+              meta = json.loads(direct_url)
+              assert not meta.get("dir_info", {}).get("editable", False), (
+                  f"mlx-parallm installed as editable: {meta}"
+              )
+
+          # 3. Assert sys.path does not contain the workspace, any child, or any parent.
+          for entry in sys.path:
+              resolved = Path(entry or os.getcwd()).resolve()
+              assert resolved not in ws_ancestors, (
+                  f"sys.path leaks workspace or parent: {entry!r} -> {resolved}"
+              )
+              assert ws not in resolved.parents, (
+                  f"sys.path leaks path inside workspace: {entry!r} -> {resolved}"
+              )
+
+          # 4. Assert imported mlx_parallm resolves strictly from inside the venv.
+          import mlx_parallm
+
+          pkg_file = Path(mlx_parallm.__file__).resolve()
+          assert venv_path in pkg_file.parents, f"Expected wheel import from {venv_path}, got {pkg_file}"
+          assert pkg_file != ws and ws not in pkg_file.parents, f"Imported mlx_parallm from workspace: {pkg_file}"
+          for pkg_dir in mlx_parallm.__path__:
+              resolved_dir = Path(pkg_dir).resolve()
+              assert venv_path in resolved_dir.parents, f"mlx_parallm.__path__ outside venv: {resolved_dir}"
+              assert resolved_dir != ws and ws not in resolved_dir.parents, (
+                  f"mlx_parallm.__path__ leaks workspace: {resolved_dir}"
+              )
+          print("Verified no editable-install leakage; wheel import:", pkg_file)
+          PY
+
       - name: Verify wheel import and run unit tests
         run: |
           cd "$RUNNER_TEMP"
@@ -166,7 +244,12 @@ jobs:
           from mlx_parallm import BaseModelArgs, BatchedKVCache, batch_generate, generate, load, stream_generate
           pkg_path = os.path.realpath(mlx_parallm.__file__)
           venv_path = os.path.realpath(os.path.join(os.environ['RUNNER_TEMP'], 'dist-venv'))
+          ws_path = os.path.realpath(os.environ['GITHUB_WORKSPACE'])
           assert pkg_path.startswith(venv_path + os.sep), f'Expected wheel import from {venv_path}, got {pkg_path}'
+          assert not pkg_path.startswith(ws_path + os.sep), f'Wheel import leaked workspace {ws_path}: {pkg_path}'
+          for p in mlx_parallm.__path__:
+              rp = os.path.realpath(p)
+              assert rp.startswith(venv_path + os.sep), f'Expected __path__ inside {venv_path}, got {rp}'
           print('Imported mlx_parallm from wheel:', pkg_path)
           "
           "$RUNNER_TEMP/dist-venv/bin/pytest" -v --import-mode=importlib "$GITHUB_WORKSPACE/tests"
